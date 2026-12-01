@@ -39,6 +39,7 @@ dependencies {
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     testImplementation("com.h2database:h2:2.3.232")
+    developmentOnly("com.h2database:h2:2.3.232") // in-memory DB for the local demo profile
     testImplementation("org.junit.jupiter:junit-jupiter:5+")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 

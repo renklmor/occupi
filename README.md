@@ -12,6 +12,14 @@ Stunden- und Wochenprognose, Teile von Auth/Admin, Code-Qualität (Sonar-Finding
 **Stack:** Java 21 · Spring Boot 3 (Web, Security/JWT, Data JPA, Flyway) · PostgreSQL/H2 ·
 React + Vite · Gradle-Multimodul · Raspberry-Pi-Sensoranbindung · JUnit/Mockito (~500 Tests)
 
+## Screenshots
+
+| Dashboard mit Campus-Karte | Raumdetail |
+|---|---|
+| ![Dashboard: Campus-Karte mit Gebäudemarkern und Belegungszahlen](doc/screenshots/dashboard.png) | ![Raumdetail: Belegungsstatus, Ausstattung, Events-Kalender](doc/screenshots/room-detail.png) |
+
+*Lokale Demo mit simulierten Belegungsdaten (siehe [Lokal starten](#lokal-starten-demo)).*
+
 ## Inhaltsverzeichnis
 1. [Einführung](#einführung)
 2. [Installation](#installation)
@@ -52,7 +60,7 @@ An der ZHAW kommt es insbesondere zu Stosszeiten häufig zu einer ungleichen Aus
 ### Voraussetzungen
 - Java Development Kit (JDK) 21 oder höher
 - Node.js 18+ und npm
-- PostgreSQL (Produktion) — für lokale Entwicklung wird H2 im Simulation-Modus verwendet
+- PostgreSQL (Produktion); für die lokale Demo wird eine H2-In-Memory-Datenbank verwendet
 - Gradle (wird über den Gradle Wrapper bereitgestellt)
 
 ### Backend bauen
@@ -86,38 +94,23 @@ npm run build
 
 ## Verwendung
 
-### Backend lokal starten (Simulation-Modus mit H2)
-Secrets werden nur über Umgebungsvariablen gesetzt (keine Defaults im Code):
+### Lokal starten (Demo)
+Das Profil `demo` nutzt die produktive Konfiguration mit einer H2-In-Memory-Datenbank: Beim Start
+werden Gebäude, Räume, Reservationen und Sensordaten aus `src/main/resources/jsonData/` importiert.
+Secrets kommen nur aus Umgebungsvariablen:
+
 ```bash
 export JWT_SECRET="$(openssl rand -base64 48)"   # mind. 32 Bytes
-export GUEST_PASSWORD=... USER_PASSWORD=... ADMIN_PASSWORD=...
-```
-macOS/Linux:
-```bash
-./gradlew :backend:core-service:bootRun
-```
-Windows:
-```bat
-gradlew.bat :backend:core-service:bootRun
+export GUEST_PASSWORD=guest USER_PASSWORD=user-demo ADMIN_PASSWORD=admin-demo
+
+./gradlew :backend:core-service:bootRun --args='--spring.profiles.active=prod,demo'   # Backend auf :8080
+
+cd frontend && npm install && npm run dev                                              # Frontend auf :5173
 ```
 
-### Frontend-Dev-Server starten
-```bash
-cd frontend
-npm run dev
-```
-Der Dev-Server läuft standardmässig auf `http://localhost:5173`.
-
-### Tests ausführen
-macOS/Linux:
-```bash
-./gradlew test
-```
-Windows:
-```bat
-gradlew.bat test
-```
-Testreports befinden sich nach Ausführung in `build/reports/tests/test/index.html`.
+Dann `http://localhost:5173` öffnen und mit `user` / `$USER_PASSWORD` einloggen (oder als Gast).
+Der Schalter unten links wechselt zwischen echten Sensordaten und simulierter Belegung; lokal gibt
+es keine Sensoren, also «Simulated data» wählen.
 
 ---
 
@@ -149,7 +142,7 @@ deploy/             Deployment-Skripte (Linux-Server, GitHub Runner)
 | **Config** (`config/`) | SecurityConfig, CorsConfig, SimulationConfig, SpaController |
 
 Detaillierte Modulabhängigkeiten: [backend/README.md](backend/README.md)
-Klassendiagramm: [doc/classdiagram.md](doc/classdiagram.md)
+Klassendiagramme pro Paket: [doc/packages](doc/packages)
 
 ---
 
@@ -185,23 +178,30 @@ Klassendiagramm: [doc/classdiagram.md](doc/classdiagram.md)
 
 ## Tests
 
-### Testing-Strategie
-Unit-Tests decken zentrale Domänenklassen (Room, Building, RoomEquipment, Event) und die Suchlogik ab. Mockito steht bereit für Mocks, JUnit Jupiter für Assertions/Testlauf.
+```bash
+./gradlew build                         # kompiliert alle Module und führt alle Tests aus (~500)
+./gradlew :backend:core-service:test    # nur core-service
+cd frontend && npm run build            # Frontend-Build (Vite)
+```
 
-Detaillierte Informationen zum Test-Konzept finden sich in der [Testing-Dokumentation](doc/testing-concept.md). Test-Cases sind je Klasse dokumentiert (siehe [Testing-Cases](doc/testcases)).
+Reports: `backend/core-service/build/reports/tests/test/index.html`. Die CI
+(`.github/workflows/build_CI.yml`) führt Frontend-Build, Backend-Tests und das Packaging der JARs
+bei jedem Push und Pull Request aus.
 
-### Coverage Reports
-Nach Testausführung stehen Reports zur Verfügung:
-- HTML-Report: `build/reports/tests/test/index.html`
-- XML-Report: `build/test-results/test/`
+**Was getestet wird:** Domänenmodell (`Room`, `Building`, `Event`, …), Such- und Filterlogik,
+REST-Controller (Räume, Events, Verlauf, Prognose, Reservationen, Systemstatus), Auth (Login,
+Registrierung, JWT-Filter, Rollen- und Berechtigungsregeln), die Security-Regeln der API
+(`SecurityConfigTest`, mit MockMvc), Datenbank-Adapter (gegen H2) und die Prognose-Logik.
+Die Testfälle sind pro Klasse in [doc/testcases](doc/testcases) dokumentiert.
 
 ---
 
 ## Bekannte Einschränkungen
-- Keine Live-Anbindung an ZHAW-Reservations- oder Sensorsysteme; stattdessen JSON-Simulationen.
-- Die Sensor-/Reservations-APIs sind aktuell nicht in den `BuildingController`/die UI eingehängt.
-- Events, die in der UI erstellt werden, werden nur im Speicher gehalten (keine Persistenz über App-Neustart hinaus).
-- Einige UI-Werte sind Platzhalter (z. B. „Ruhefaktor“).
+- Keine Live-Anbindung an das ZHAW-Reservationssystem; Reservationen kommen aus JSON-Daten.
+- Echte Belegungsdaten gibt es nur für Räume mit Raspberry-Pi-Sensor; alle anderen Räume werden simuliert.
+- Das Standardprofil `simulation` (reines `bootRun` ohne Profil) startet seit der Einführung von
+  Login und Benutzerverwaltung nicht mehr, weil es keine Datenbank bereitstellt. Lokal das Profil
+  `prod,demo` verwenden (siehe oben).
 
 ---
 
@@ -209,45 +209,32 @@ Nach Testausführung stehen Reports zur Verfügung:
 
 ```
 occupi/
-├── src/
-│   ├── main/
-│   │   ├── java/ch/zhaw/it/pm3/occupi/
-│   │   │   ├── Occupi.java                    # Haupteinstiegspunkt (JavaFX Application)
-│   │   │   ├── package-info.java              # Paket-Dokumentation
-│   │   │   ├── controllers/                   # MainWindowController, BuildingController
-│   │   │   ├── model/                         # Building, Room, Event, Enums (RoomType, RoomState, etc.)
-│   │   │   ├── search/                        # FilterCriteria, Search, SearchResult, PaginatedSearchResult
-│   │   │   ├── storage/                       # BuildingStorageAPI, FileBuildingStorageAPI
-│   │   │   ├── reservation/
-│   │   │   │   ├── api/                       # ReservationAPI, RoomReservation, TimeWindow
-│   │   │   │   └── simulation/                # FileReservationAPI (JSON-basiert)
-│   │   │   ├── sensors/
-│   │   │   │   ├── api/                       # SensorAPI, RoomOccupancy
-│   │   │   │   └── simulation/                # FileSensorAPI (JSON-basiert)
-│   │   │   ├── history/
-│   │   │   │   ├── api/                       # HistoryAPI
-│   │   │   │   └── simulation/                # FileHistoryAPI, RoomHistory, UsageEntry
-│   │   │   ├── util/                          # JsonReader, FileValidator, RoomUsageAnalyzer, Weekdays
-│   │   │   └── ui/                            # RoomResultSection, RoomDetailView, EventTab, MatrixHeatMap, EventCreationDialog
-│   │   └── resources/
-│   │       ├── ch/zhaw/it/pm3/occupi/         # MainWindow.fxml
-│   │       ├── css/                           # styles.css
-│   │       └── jsonData/
-│   │           ├── buildingData/              # BuildingData.json
-│   │           ├── reservationData/           # ReservationData.json
-│   │           └── sensorData/                # SensorData.json
-│   └── test/
-│       └── java/ch/zhaw/it/pm3/occupi/        # Unit-Tests (BuildingTest, RoomTest, SearchTest, etc.)
-├── doc/
-│   ├── classdiagram.md                        # UML-Klassendiagramm (Mermaid)
-│   ├── classdiagram.png/svg                   # Visualisierung des Klassendiagramms
-│   ├── testing-concept.md                     # Test-Konzept und -Strategie
-│   └── testcases/                             # Detaillierte Testfall-Dokumentation pro Klasse
-├── gradle/                                    # Gradle Wrapper Dateien
-├── build.gradle.kts                           # Gradle Build-Konfiguration
-├── gradle.properties                          # Gradle-Eigenschaften
-├── gradlew / gradlew.bat                      # Gradle Wrapper Skripte
-└── README.md                                  # Diese Datei
+├── backend/
+│   ├── core-service/              # Spring Boot: REST-API, Auth (JWT), Geschäftslogik
+│   │   └── src/main/java/ch/zhaw/it/pm3/occupi/
+│   │       ├── api/               # REST-Controller: Räume, Events, Verlauf, Prognose, Systemstatus
+│   │       ├── auth/              # Login/Registrierung, JWT-Filter, Rollen & Berechtigungen
+│   │       ├── controllers/       # BuildingController: In-Memory-Modell, periodischer Refresh, Suche
+│   │       ├── prediction/        # Belegungsprognose (stündlich / täglich) aus dem Verlauf
+│   │       ├── database/          # JPA-Adapter für Gebäude, Reservationen, Sensoren, Verlauf + JSON-Seeder
+│   │       ├── rating/ comment/ favorite/ feedback/   # Nutzerfunktionen
+│   │       ├── config/            # Security, CORS, SPA-Routing
+│   │       └── model/ search/ history/ sensors/ reservation/ storage/ util/
+│   │   └── src/main/resources/
+│   │       ├── db/migration/      # Flyway-Migrationen (PostgreSQL)
+│   │       └── jsonData/          # Seed-Daten: Gebäude, Räume, Reservationen, Sensorwerte
+│   ├── sensor-service/            # Spring Boot: nimmt Messwerte der Raspberry Pis entgegen (Token-Auth)
+│   ├── sensor-contract/           # gemeinsame Schnittstelle (SensorAPI, RoomOccupancy)
+│   └── db-connector/              # gemeinsame JPA-Entitäten und Repositories
+├── frontend/                      # React + Vite
+│   └── src/
+│       ├── pages/                 # Dashboard, Suche, Gebäude, Raumdetail, Admin (User, Wartung)
+│       ├── components/            # Campus-Karte (Leaflet), Diagramme (Recharts), Events, Bewertungen, …
+│       └── services/api.js        # API-Client inkl. Simulationsmodus für Gäste
+├── db/                            # DB-Governance: Rollen, Zugriffsrechte, Schema-Verträge
+├── deploy/                        # ursprüngliches Deployment: systemd, Health-Monitoring (Platzhalter statt Server-IP)
+├── doc/                           # Klassendiagramme pro Paket, Testfälle, Raspberry-Pi-Anleitung, Screenshots
+└── .github/workflows/build_CI.yml # CI: Frontend-Build, Backend-Tests, JARs
 ```
 
 ---
