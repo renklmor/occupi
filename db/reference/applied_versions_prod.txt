@@ -1,0 +1,5 @@
+# Public-safe snapshot of applied production migration metadata.
+# Update after each production deployment.
+# Format: <version> <status> <applied_at_utc>
+# Example: 202604120900 APPLIED 2026-04-12T09:10:00Z
+

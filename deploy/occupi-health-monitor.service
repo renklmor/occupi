@@ -1,0 +1,16 @@
+[Unit]
+Description=Occupi production health monitor (readiness via health-check.sh)
+Documentation=file:///opt/occupi/health-monitoring.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Optional: OCCUPI_ALERT_EMAIL, MONITOR_* retries, BACKEND_BASE_URL, PUBLIC_BASE_URL
+EnvironmentFile=-/opt/occupi/.env.monitor
+ExecStart=/opt/occupi/monitor-occupi.sh
+# systemctl checks in health-check.sh require elevated privileges on typical setups.
+User=root
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=occupi-health-monitor

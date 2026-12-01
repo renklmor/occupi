@@ -1,0 +1,6 @@
+{
+  "maintenanceEnabled": true,
+  "message": "Wartung heute von 18:00 bis 18:30",
+  "severity": "WARNING",
+  "eventVisibleMonths": 3
+}

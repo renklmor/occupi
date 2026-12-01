@@ -1,0 +1,92 @@
+name: CI - Continuous Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build:spring
+
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Diagnostics
+        run: |
+          java -version
+          ./gradlew --version
+
+      - name: Run backend tests
+        run: ./gradlew :backend:core-service:test --stacktrace
+
+      - name: Upload test reports
+        if: failure() || github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-report
+          path: |
+            backend/core-service/build/reports/tests/test/**
+            backend/core-service/build/test-results/test/**
+
+  backend-package:
+    needs:
+      - frontend-build
+      - backend-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build bootJar
+        run: ./gradlew :backend:core-service:bootJar :backend:sensor-service:bootJar --stacktrace
+
