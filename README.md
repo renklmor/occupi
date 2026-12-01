@@ -290,4 +290,4 @@ Kopie ohne Git-History vom 1. Dezember 2026; das Original liegt im ZHAW-internen
 
 ## Lizenz
 
-Alle Rechte vorbehalten (2026). Dieses Projekt wurde im Rahmen des Moduls PM4 an der ZHAW entwickelt und wird als Prototyp vorgestellt. Eine Freigabe des Source Codes bleibt den Team-Mitgliedern vorbehalten. 
+Alle Rechte vorbehalten (2026). Dieses Projekt wurde im Rahmen des Moduls PM4 an der ZHAW entwickelt und wird als Prototyp vorgestellt. Eine Freigabe des Source Codes bleibt den Team-Mitgliedern vorbehalten; der Veröffentlichung dieser Kopie haben sie zugestimmt.
